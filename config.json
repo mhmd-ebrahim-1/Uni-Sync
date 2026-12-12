@@ -1,0 +1,79 @@
+{
+  "academic_year": "2026-2027",
+  "local_root": "D:\\UNI",
+  "level": "Fourth Level",
+  "drive_level": "Level 4",
+  "semester": "First Semester",
+  "drive_root_name": "AI KFS (Dofat 2023-2027)",
+  "courses": [
+    "Internet of Things",
+    "The Computing Technology Inside Your Smartphone",
+    "System Design for Artificial Intelligence",
+    "Intelligent Decision Support Systems",
+    "Artificial Vision and Pattern Recognition",
+    "Cognitive Psychology"
+  ],
+  "categories": [
+    "Lectures",
+    "Summaries",
+    "Questions"
+  ],
+  "course_mapping": {
+    "ES411": "Internet of Things",
+    "Internet of Things": "Internet of Things",
+    "IoT": "Internet of Things",
+    "انترنت الاشياء": "Internet of Things",
+    "إنترنت الأشياء": "Internet of Things",
+    "BC412": "The Computing Technology Inside Your Smartphone",
+    "The Computing Technology Inside Your Smartphone": "The Computing Technology Inside Your Smartphone",
+    "Computing Technology Inside Your Smartphone": "The Computing Technology Inside Your Smartphone",
+    "Smartphone Computing": "The Computing Technology Inside Your Smartphone",
+    "تكنولوجيا الحوسبة داخل الهاتف المحمول": "The Computing Technology Inside Your Smartphone",
+    "ML411": "System Design for Artificial Intelligence",
+    "System Design for Artificial Intelligence": "System Design for Artificial Intelligence",
+    "System Design for AI": "System Design for Artificial Intelligence",
+    "تصميم الأنظمة للذكاء الإصطناعي": "System Design for Artificial Intelligence",
+    "تصميم الانظمة للذكاء الاصطناعي": "System Design for Artificial Intelligence",
+    "ML412": "Intelligent Decision Support Systems",
+    "Intelligent Decision Support Systems": "Intelligent Decision Support Systems",
+    "Decision Support Systems": "Intelligent Decision Support Systems",
+    "IDSS": "Intelligent Decision Support Systems",
+    "أنظمة دعم القرار ذكية": "Intelligent Decision Support Systems",
+    "انظمة دعم القرار ذكية": "Intelligent Decision Support Systems",
+    "أنظمة دعم القرار الذكية": "Intelligent Decision Support Systems",
+    "انظمة دعم القرار الذكية": "Intelligent Decision Support Systems",
+    "RB411": "Artificial Vision and Pattern Recognition",
+    "Artificial Vision and Pattern Recognition": "Artificial Vision and Pattern Recognition",
+    "Artificial Vision & Pattern Recognition": "Artificial Vision and Pattern Recognition",
+    "AVPR": "Artificial Vision and Pattern Recognition",
+    "Vision and Pattern Recognition": "Artificial Vision and Pattern Recognition",
+    "الرؤية الإصطناعية والتعرف على الأنماط": "Artificial Vision and Pattern Recognition",
+    "الرؤية الاصطناعية والتعرف على الانماط": "Artificial Vision and Pattern Recognition",
+    "HU411": "Cognitive Psychology",
+    "Cognitive Psychology": "Cognitive Psychology",
+    "علم النفس الإدراكي": "Cognitive Psychology",
+    "علم النفس الادراكي": "Cognitive Psychology"
+  },
+  "retry_settings": {
+    "max_retries": 3,
+    "backoff_seconds": [2, 5, 10],
+    "request_timeout_seconds": 30,
+    "download_timeout_seconds": 120
+  },
+  "notifications": {
+    "telegram": {
+      "enabled": false,
+      "bot_token": "",
+      "chat_id": ""
+    },
+    "email": {
+      "enabled": false,
+      "sender_email": "",
+      "app_password": "",
+      "receiver_email": "",
+      "smtp_server": "smtp.gmail.com",
+      "smtp_port": 587
+    }
+  },
+  "skip_books": false
+}

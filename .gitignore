@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+
+# Secrets & Authentication (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+credentials.json
+token.json
+auth/credentials.json
+auth/token.json
+
+# Runtime State, Cache & Backups
+synced.json
+synced.json.bak
+drive_cache.json
+state/drive_cache.json
+*.bak
+*.tmp
+*.part
+.sync.lock
+
+# Logs & Debug Captures
+logs/
+sync.log
+debug.html
+
+# Binary / Archived Docs
+docs/README.md.pdf
+docs/README_ARCHIVE_AR.md
+
+# IDE
+.vscode/
+.idea/
