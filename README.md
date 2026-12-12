@@ -1,325 +1,306 @@
-# UniSync — Automated University Portal → Local & Google Drive Sync Engine
+# UniSync
 
-> **Built for Faculty of Artificial Intelligence — Kafr El Sheikh University (KFS)**  
-> *Designed so any student or batch leader can fork, configure, and run an automated 24/7 course-materials archive for their batch with zero manual effort.*
+**Automated University Portal to Local Storage & Google Drive Synchronization Engine**
 
----
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Google Drive API](https://img.shields.io/badge/Google%20Drive-API%20v3-4285F4?logo=googledrive&logoColor=white)](https://developers.google.com/drive)
+[![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)](#)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg)](#contributing--forking)
 
-## 1. What is UniSync? (ما هو UniSync؟)
+**UniSync** is a production-grade, fault-tolerant Python synchronization engine built for university students, academic representatives, and study cohorts. It continuously monitors a university faculty portal, detects newly published or updated academic materials, downloads and converts them into clean PDFs locally, and mirrors the entire academic hierarchy to a shared **Google Drive** — completely hands-free.
 
-**UniSync** is a reliable Python automation engine that keeps your local hard drive and your batch's shared **Google Drive** 100% synchronized with the University Faculty Portal (`https://itexam.kfs.edu.eg/FacultyPortal/`).
-
-Every time it runs (manually via one click, or automatically every 2 hours via Windows Task Scheduler), it:
-1. Logs into the University Faculty Portal automatically.
-2. Scans all enrolled courses for new or updated materials (both direct **Download** files and online **View / E-Book** PDFs, plus external Google Drive / MediaFire links).
-3. Classifies each material into the right course and category (`Lectures`, `Summaries`, `Questions`).
-4. Downloads files atomically (`.part` staging) and rejects corrupted HTML/anti-bot pages.
-5. Automatically converts `.pptx`, `.ppt`, `.docx`, `.doc`, and images to `.pdf` (using LibreOffice & Pillow).
-6. Scans your local `Lectures`, `Summaries`, and `Questions` folders so any summaries or question banks you add manually are uploaded to Google Drive too.
-7. Uploads to Google Drive with **Read-After-Write (RAW) verification**, **SHA-256 deduplication**, and **in-place updates** (zero duplicate files or duplicate folders).
-8. Sends instant notifications via **Windows Toast**, **Telegram Bot** (optional, free), and/or **Email** (optional).
+Originally engineered for the **Faculty of Artificial Intelligence at Kafr El Sheikh University**, UniSync is fully configuration-driven and works across **any academic level, semester, department, or cohort** without modifying source code. You can also fork and adapt its portal scraper for other universities.
 
 ---
 
-## 2. How It Works (Architecture)
+## Key Features
+
+- **Configuration-Driven Academic Hierarchy**: Define any academic year, level, semester, course list, and alias mapping via `config.json` — zero hardcoded course or batch logic.
+- **Comprehensive Portal Scraping**: Authenticates via session/anti-forgery tokens and discovers direct downloads, embedded e-book/PDF viewers, and external cloud links (Google Drive, MediaFire).
+- **Smart Auto-Categorization**: Organizes materials into clean, consistent course subfolders (`Lectures`, `Summaries`, `Questions`).
+- **Two-Way Local + Portal Ingestion**: Automatically uploads files downloaded from the portal **and** files you manually place in local folders (such as handwritten summaries or practice question banks).
+- **Automatic PDF Conversion**: Converts `.pptx`, `.ppt`, `.docx`, `.doc`, and image files into `.pdf` locally via LibreOffice (headless) and Pillow before uploading.
+- **Atomic Downloads & HTML Challenge Protection**: Uses `.part` staging files and inspects HTTP headers and magic bytes to reject anti-bot/HTML error pages before they ever reach disk or Google Drive.
+- **SHA-256 Deduplication & In-Place Updates**: Tracks content hashes per course and category. Identical files are never re-uploaded; modified files update existing Google Drive items in place rather than creating duplicates.
+- **Read-After-Write (RAW) Drive Verification**: Confirms folder hierarchy creation and file uploads directly through the Google Drive API v3 before recording state.
+- **Self-Healing Atomic Manifest**: Persists sync history atomically (`synced.json` + automatic `synced.json.bak` recovery) and prevents overlapping runs via PID-validated process locking (`.sync.lock`).
+- **Multi-Channel Notifications**: Native Windows 10/11 desktop toast alerts, plus optional free **Telegram Bot** and **SMTP/Gmail** notifications.
+
+---
+
+## Architecture Overview
 
 ```text
-University Faculty Portal (itexam.kfs.edu.eg/FacultyPortal)
+University Faculty Portal
           │
-          ▼  1. ASP.NET AntiForgeryToken Login (.env credentials)
+          ▼  1. Session Authentication (.env credentials)
    Course Library Scraper
-          │  • Matches Arabic/English/Code names via config.json
-          │  • Detects Download links, View (E-Book) PDFs, & external links
-          │  • Auto-categorizes into Lectures / Summaries / Questions
+          │  • Maps portal course codes/titles to canonical names (config.json)
+          │  • Extracts direct downloads, inline PDFs, and external links
+          │  • Classifies items into Lectures / Summaries / Questions
           ▼
-   Safe Atomic Downloader (.part → final file)
-          │  • Skips if file or converted PDF already exists locally
-          │  • Blocks HTML / Cloudflare challenge pages from saving as PDF
+   Atomic File Downloader (.part staging)
+          │  • Skips existing local files or already-converted PDFs
+          │  • Validates MIME types & magic bytes (blocks HTML error pages)
           ▼
-   Auto PDF Converter (LibreOffice + Pillow)
-          │  • Converts PPTX/DOCX/Images → PDF and verifies output
+   Document & Image Converter (LibreOffice + Pillow)
+          │  • Converts Office documents & images to verified PDFs
           ▼
-   Local Folder Scanner (D:\UNI\<Level>\<Semester>\<Course>\<Category>)
-          │  • Detects manually added Summaries, Questions, & Lectures
+   Local Directory Scanner (<local_root>/<Level>/<Semester>/<Course>/<Category>)
+          │  • Picks up manually added Summaries, Questions, and Lectures
           ▼
-   SHA-256 Manifest Engine (synced.json + synced.json.bak)
-          │  • Atomic writes + automatic self-healing from backup
-          │  • Per-course/category SHA-256 deduplication & change detection
+   SHA-256 Sync Manifest (synced.json + synced.json.bak)
+          │  • Atomic state persistence & automatic corruption recovery
+          │  • Detects new files, content updates, and duplicates
           ▼
    Google Drive Manager (OAuth 2.0 + drive_cache.json)
-          │  • Dynamic root folder discovery (no stale hardcoded IDs)
-          │  • Smart find-or-create with Read-After-Write verification
-          │  • Updates existing files in-place (never creates duplicates)
+          │  • Dynamic root discovery & cached folder ID resolution
+          │  • Read-After-Write verification & in-place file updates
           ▼
-   Notifications & Logs (Windows Toast / Telegram / Gmail + logs/sync.log)
+   Notifications & Audit Log (Windows Toast / Telegram / Email + logs/sync.log)
 ```
 
 ---
 
-## 3. Folder Structure (Local & Google Drive)
+## Directory Hierarchy (Local & Google Drive)
 
-UniSync maintains an identical, clean 3-category structure for every course — both on your PC and on Google Drive:
+UniSync mirrors the exact same clean structure locally and on Google Drive for any configured level and semester:
 
 ```text
-<Local Root or Google Drive Root>
-└── <Level>                          (e.g., Local: "Fourth Level" | Drive: "Level 4")
-    └── <Semester>                   (e.g., "First Semester")
-        ├── Internet of Things
+<Root Folder>
+└── <Academic Level>                 (e.g., Local: "Third Level" | Drive: "Level 3")
+    └── <Semester>                   (e.g., "First Semester" or "Second Semester")
+        ├── <Course 1>
         │   ├── Lectures
         │   ├── Summaries
         │   └── Questions
-        ├── The Computing Technology Inside Your Smartphone
+        ├── <Course 2>
         │   ├── Lectures
         │   ├── Summaries
         │   └── Questions
-        ├── System Design for Artificial Intelligence
-        │   ├── Lectures
-        │   ├── Summaries
-        │   └── Questions
-        ├── Intelligent Decision Support Systems
-        │   ├── Lectures
-        │   ├── Summaries
-        │   └── Questions
-        ├── Artificial Vision and Pattern Recognition
-        │   ├── Lectures
-        │   ├── Summaries
-        │   └── Questions
-        └── Cognitive Psychology
+        └── <Course N>
             ├── Lectures
             ├── Summaries
             └── Questions
 ```
 
-> **Data Safety Guarantee**: UniSync is **preservation-first**. It never deletes or modifies historical folders (`Level 1`, `Level 2`, `Level 3`, etc.) and never deletes your local or Google Drive files even if a professor removes them from the portal.
+> **Preservation-First Design**: UniSync never deletes or modifies historical levels/semesters on your local drive or Google Drive, and never deletes existing synced files if an item is later removed from the university portal.
 
 ---
 
-## 4. Complete Setup Guide for New Students / Batches (دليل الإعداد من الصفر)
+## Getting Started
 
-If you are a student from a new batch and want to deploy **UniSync** for your own batch's Google Drive, follow these steps carefully:
+### 1. Prerequisites
 
-### Step 1: Prerequisites
-1. **Python 3.10+** — Download from [python.org](https://www.python.org/downloads/) (check **"Add Python to PATH"** during install).
-2. **LibreOffice** *(Optional, recommended)* — Download from [libreoffice.org](https://www.libreoffice.org/) so `.pptx` and `.docx` lectures are automatically converted to `.pdf`.
-3. **Git** — Download from [git-scm.com](https://git-scm.com/).
+- **Python 3.10 or higher** ([Download Python](https://www.python.org/downloads/) — ensure **"Add Python to PATH"** is checked).
+- **Git** ([Download Git](https://git-scm.com/)).
+- **LibreOffice** *(Optional, recommended)* ([Download LibreOffice](https://www.libreoffice.org/)) — required only if you want automatic `.pptx` / `.docx` to `.pdf` conversion.
 
-### Step 2: Clone & Install Dependencies
+### 2. Clone & Install
+
 ```bash
 git clone https://github.com/mhmd-ebrahim-1/Uni-Sync.git
 cd Uni-Sync
 
-# Create virtual environment
+# Create and activate a virtual environment (Windows PowerShell)
 python -m venv .venv
-
-# Activate virtual environment (Windows PowerShell)
 .\.venv\Scripts\Activate.ps1
 
-# Install required packages
+# Install dependencies
 pip install -r requirements.txt
 ```
 
-### Step 3: Set Up Google Drive API (`credentials.json`)
-To allow UniSync to upload files to your Google Drive:
-1. Go to [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a new project (e.g., `UniSync`).
-3. Navigate to **APIs & Services → Library**, search for **Google Drive API**, and click **Enable**.
-4. Go to **APIs & Services → OAuth consent screen**:
-   - Choose **External** → fill in App Name (`UniSync`) and your email.
-   - Under **Test users**, add the Gmail address that owns your batch's Google Drive folder.
-5. Go to **APIs & Services → Credentials** → **Create Credentials → OAuth client ID**:
-   - Application type: **Desktop app**.
-   - Click **Create**, then click **Download JSON**.
-6. Rename the downloaded file to **`credentials.json`** and place it in the project root folder (`Uni-Sync/credentials.json`).
+### 3. Configure Google Drive OAuth 2.0 (`credentials.json`)
 
-### Step 4: Configure Your Credentials (`.env`)
-Copy `.env.example` to `.env`:
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create a new project (e.g., `UniSync`).
+2. Navigate to **APIs & Services → Library**, search for **Google Drive API**, and click **Enable**.
+3. Go to **APIs & Services → OAuth consent screen**:
+   - Select **External**, enter an application name (`UniSync`), and provide your contact email.
+   - Add your Google account under **Test users**.
+4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+   - Choose **Desktop app** as the application type.
+   - Download the JSON file, rename it to **`credentials.json`**, and place it in the project root (`Uni-Sync/credentials.json`).
+
+### 4. Configure Environment Secrets (`.env`)
+
+Create your local `.env` file from the provided template:
+
 ```bash
 copy .env.example .env
 ```
-Open `.env` and fill in your university portal login:
+
+Edit `.env` with your portal credentials and optional notification settings:
+
 ```env
-UNI_ID=YOUR_NATIONAL_ID
+# University Faculty Portal Credentials (Required)
+UNI_ID=YOUR_STUDENT_OR_NATIONAL_ID
 UNI_PASS=YOUR_PORTAL_PASSWORD
 
-# Optional: Leave empty to auto-discover Drive root by name in config.json
+# Optional: Explicit Google Drive Root Folder ID
+# Leave blank to auto-discover by "drive_root_name" in config.json
 UNI_DRIVE_ROOT_ID=
 
-# Optional: Free Telegram Notifications
+# Optional: Telegram Bot Alerts
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 
-# Optional: Gmail Notifications (requires Google App Password)
+# Optional: Email / Gmail Alerts (requires an App Password)
 EMAIL_SENDER=
 EMAIL_APP_PASSWORD=
 EMAIL_RECEIVER=
 ```
 
-### Step 5: Configure Your Batch, Semester & Courses (`config.json`)
-Open `config.json` and update it for your academic year, level, semester, Google Drive root folder name, and courses:
+### 5. Configure Your Level, Semester & Courses (`config.json`)
+
+Customize `config.json` to match **your** cohort, academic level, semester, and enrolled courses:
+
 ```json
 {
   "academic_year": "2026-2027",
   "local_root": "D:\\UNI",
-  "level": "Fourth Level",
-  "drive_level": "Level 4",
+  "level": "First Level",
+  "drive_level": "Level 1",
   "semester": "First Semester",
-  "drive_root_name": "AI KFS (Dofat 2023-2027)",
+  "drive_root_name": "AI KFS (Cohort Drive)",
   "courses": [
-    "Internet of Things",
-    "The Computing Technology Inside Your Smartphone",
-    "System Design for Artificial Intelligence",
-    "Intelligent Decision Support Systems",
-    "Artificial Vision and Pattern Recognition",
-    "Cognitive Psychology"
+    "Introduction to Computer Science",
+    "Discrete Mathematics",
+    "Structured Programming",
+    "Linear Algebra"
   ],
-  "categories": ["Lectures", "Summaries", "Questions"],
+  "categories": [
+    "Lectures",
+    "Summaries",
+    "Questions"
+  ],
   "course_mapping": {
-    "ES411": "Internet of Things",
-    "إنترنت الأشياء": "Internet of Things"
-  }
+    "CS101": "Introduction to Computer Science",
+    "Introduction to Computer Science": "Introduction to Computer Science",
+    "MATH101": "Discrete Mathematics",
+    "CS102": "Structured Programming",
+    "MATH102": "Linear Algebra"
+  },
+  "retry_settings": {
+    "max_retries": 3,
+    "backoff_seconds": [2, 5, 10],
+    "request_timeout_seconds": 30,
+    "download_timeout_seconds": 120
+  },
+  "skip_books": false
 }
 ```
-> **Important**: Create your main root folder on Google Drive first (matching `drive_root_name`, e.g. `AI KFS (Dofat 2024-2028)`). UniSync will automatically find it and build all Level/Semester/Course/Category subfolders inside it.
 
-### Step 6: First-Time Authorization & Folder Setup
-Run setup once — your browser will open to authorize your Google account and save `token.json`:
+> **Tip**: Create the root folder specified in `"drive_root_name"` inside your Google Drive once. UniSync will automatically discover it and create the entire level, semester, course, and category hierarchy inside it.
+
+### 6. Initialize & Verify
+
 ```bash
+# 1. Authenticate Google OAuth (opens browser once) & build folder structure
 python uni_sync.py --setup
-```
-Then run a full system health check:
-```bash
+
+# 2. Run system diagnostics across all components
 python uni_sync.py --health
-```
-Preview what will be synced without changing anything:
-```bash
+
+# 3. Preview detected materials without making any changes
 python uni_sync.py --dry-run
-```
-Run your first live sync:
-```bash
+
+# 4. Run full live synchronization
 python uni_sync.py
 ```
 
 ---
 
-## 5. Daily Usage & Automation
+## Usage & Automation
 
-### One-Click Manual Sync
-Double-click:
-```text
-scripts\run_manual.bat
-```
-It activates `.venv`, runs a full sync, shows the formatted report, and pauses so you can read the result.
-
-### One-Click Health Check
-Double-click:
-```text
-scripts\health_check.bat
-```
-
-### 24/7 Automatic Sync (Windows Task Scheduler)
-To run UniSync automatically every 2 hours in the background:
-1. Run `scripts\setup_automatic.bat` to see the exact command for your folder path, OR open **Command Prompt (CMD)** and run:
-   ```cmd
-   schtasks /create /tn "UniSync Auto Sync" /tr "C:\path\to\Uni-Sync\scripts\run_automatic.bat" /sc daily /st 00:00 /ri 120 /du 24:00 /f
-   ```
-2. Make sure you only have **one** UniSync task registered so two instances don't trigger at the exact same second.
-
----
-
-## 6. CLI Reference
+### CLI Commands
 
 | Command | Description |
 | :--- | :--- |
-| `python uni_sync.py` | Full live sync (Portal + Local folders → Google Drive) |
-| `python uni_sync.py --dry-run` | Safe preview — detects changes without downloading or uploading |
-| `python uni_sync.py --setup` | Creates & verifies local and Google Drive folder hierarchies |
-| `python uni_sync.py --health` | Diagnostics across Python, config, OAuth, Drive, Portal, LibreOffice |
-| `python uni_sync.py --course "Internet of Things"` | Sync a single course only |
-| `python uni_sync.py --category Lectures` | Sync a single category only (`Lectures`, `Summaries`, or `Questions`) |
+| `python uni_sync.py` | Execute full synchronization (Portal + Local → Google Drive) |
+| `python uni_sync.py --dry-run` | Preview downloads, uploads, and folder actions without modifying anything |
+| `python uni_sync.py --setup` | Authenticate Google Drive and initialize/verify all local & Drive folders |
+| `python uni_sync.py --health` | Run end-to-end health checks (Python, OAuth, Drive, Portal, LibreOffice) |
+| `python uni_sync.py --course "<Name>"` | Synchronize a single course only |
+| `python uni_sync.py --category Lectures` | Synchronize a single category (`Lectures`, `Summaries`, or `Questions`) |
+
+### One-Click Batch Scripts (Windows)
+
+- **`scripts\run_manual.bat`** — Double-click to run an interactive sync session with status summary.
+- **`scripts\health_check.bat`** — Double-click to inspect system readiness.
+- **`scripts\setup_automatic.bat`** — Inspect or generate the Windows Task Scheduler command.
+- **`scripts\run_automatic.bat`** — Non-interactive headless runner designed for Task Scheduler.
+
+### 24/7 Background Scheduling (Windows Task Scheduler)
+
+To run UniSync automatically every 2 hours in the background:
+
+```cmd
+schtasks /create /tn "UniSync Auto Sync" /tr "C:\path\to\Uni-Sync\scripts\run_automatic.bat" /sc daily /st 00:00 /ri 120 /du 24:00 /f
+```
 
 ---
 
-## 7. Repository Structure
+## Transitioning to a New Semester or Academic Level
 
-| File / Folder | Purpose |
-| :--- | :--- |
-| `uni_sync.py` | Core synchronization engine, portal scraper, PDF converter, Drive manager, CLI |
-| `config.json` | Academic year, paths, courses, Arabic/English course aliases, retry & notification config |
-| `.env.example` | Template for `.env` credentials (portal login, Telegram, Email) |
-| `requirements.txt` | Python dependencies |
-| `run.bat` | Root launcher (delegates to `scripts\run_automatic.bat`) |
-| `scripts\run_manual.bat` | Interactive one-click manual sync launcher |
-| `scripts\run_automatic.bat` | Headless Task Scheduler launcher |
-| `scripts\health_check.bat` | One-click system diagnostics |
-| `scripts\setup_automatic.bat` | Windows Task Scheduler inspection & setup helper |
-| `scripts\list_dups.py` | Utility to audit Google Drive folders for duplicate filenames |
-| `scripts\cleanup_drive_dups.py` | Utility to clean redundant duplicate copies from Google Drive |
-| `tests\test_components.py` | Unit tests for course mapping, ProcessLock, SHA-256 hashing, manifest recovery |
-| `docs\PROJECT_STATUS.md` | Architecture & operational status overview |
-
-**Local Runtime Files (Automatically Ignored by `.gitignore`):**
-- `.env` — Your private portal & notification credentials.
-- `credentials.json` & `token.json` — Your private Google OAuth credentials & session token.
-- `synced.json` & `synced.json.bak` — Atomic sync manifest & self-healing backup.
-- `drive_cache.json` — Cached Google Drive folder IDs.
-- `logs/sync.log` — Detailed execution logs.
+Switching to a new term requires **zero code changes**:
+1. Update `"level"`, `"drive_level"`, `"semester"`, `"courses"`, and `"course_mapping"` in `config.json`.
+2. Run `python uni_sync.py --setup` to create and verify the new semester's folders alongside your previous semesters.
+3. Run `python uni_sync.py --dry-run` to confirm course mappings, then resume normal sync.
 
 ---
 
-## 8. How to Switch to a New Semester (Next Term)
+## Repository Layout
 
-When a new semester starts, you **do not** need to touch the Python code:
-1. Open `config.json`.
-2. Update `"semester"` (e.g., `"Second Semester"`), `"level"` / `"drive_level"` (if moving to a new year), `"courses"`, and `"course_mapping"` (add the new course codes & Arabic names from the portal).
-3. Run:
-   ```bash
-   python uni_sync.py --setup
-   ```
-4. Run `python uni_sync.py --dry-run` to verify all new courses resolve cleanly, then run `python uni_sync.py`.
-
----
-
-## 9. Optional Free Notifications (Telegram / Gmail)
-
-### Telegram Bot (Recommended — 100% Free & Instant)
-1. Open Telegram and message **`@BotFather`** → send `/newbot` → copy the **Bot Token**.
-2. Message **`@userinfobot`** → copy your **Chat ID**.
-3. Put both into `.env`:
-   ```env
-   TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
-   TELEGRAM_CHAT_ID=987654321
-   ```
-4. UniSync will automatically send you a Telegram alert whenever new lectures are uploaded or if an error occurs!
-
-### Gmail Notifications
-1. Enable 2-Step Verification on your Google Account and create a **Google App Password**.
-2. Add `EMAIL_SENDER`, `EMAIL_APP_PASSWORD`, and `EMAIL_RECEIVER` to `.env`.
+```text
+Uni-Sync/
+├── uni_sync.py                  # Core sync engine, scraper, converter, Drive manager & CLI
+├── config.json                  # Centralized academic & course mapping configuration
+├── .env.example                 # Environment variables template (no secrets)
+├── requirements.txt             # Python package dependencies
+├── run.bat                      # Root launcher (delegates to scripts/run_automatic.bat)
+├── scripts/
+│   ├── run_manual.bat           # Interactive one-click launcher
+│   ├── run_automatic.bat        # Headless Task Scheduler launcher
+│   ├── setup_automatic.bat      # Task Scheduler setup helper
+│   ├── health_check.bat         # One-click diagnostics runner
+│   ├── list_dups.py             # Google Drive duplicate filename auditor
+│   └── cleanup_drive_dups.py    # Redundant duplicate cleaner for Google Drive
+├── tests/
+│   └── test_components.py       # Unit test suite (resolver, locking, SHA-256, manifest)
+└── docs/
+    └── PROJECT_STATUS.md        # System architecture & verification documentation
+```
 
 ---
 
-## 10. Troubleshooting
+## Optional Notifications Setup
 
-| Issue | Likely Cause | Fix |
+- **Telegram Bot (Free & Instant)**: Create a bot via `@BotFather` on Telegram, grab your Chat ID from `@userinfobot`, and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
+- **Email / Gmail**: Generate a 16-character Google App Password and set `EMAIL_SENDER`, `EMAIL_APP_PASSWORD`, and `EMAIL_RECEIVER` in `.env`.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Resolution |
 | :--- | :--- | :--- |
-| **Login failed** | Wrong `UNI_ID`/`UNI_PASS` or university server down | Check `.env` credentials; test portal in browser |
-| **Google OAuth `invalid_grant` / expired token** | `token.json` expired or revoked | Delete `token.json` and run `python uni_sync.py --setup` to re-authenticate |
-| **Course skipped as `Unknown/unmapped course`** | New course code or Arabic spelling not in `config.json` | Add the course code/title to `course_mapping` in `config.json` |
-| **External MediaFire link skipped** | MediaFire enabled Cloudflare anti-bot protection | Download that file manually from the portal and drop it in the local course folder; UniSync will auto-upload it to Drive |
-| **PPTX/DOCX not converted to PDF** | LibreOffice not installed | Install LibreOffice in default `C:\Program Files\LibreOffice\` |
-| **`Another UniSync instance is already running`** | Overlap or stale `.sync.lock` | Wait for active sync to finish; remove `.sync.lock` only if no Python process is running |
-| **Task Scheduler shows duplicate tasks** | Two tasks registered (`\UniSync` and `\UniSync Auto Sync`) | Run CMD as Administrator: `schtasks /delete /tn "UniSync" /f` to keep only `\UniSync Auto Sync` |
+| **Portal login fails** | Missing/incorrect `.env` credentials or portal downtime | Verify `UNI_ID` and `UNI_PASS` in `.env`; check portal availability in browser |
+| **Google OAuth token expired** | `token.json` revoked or expired | Delete `token.json` and re-run `python uni_sync.py --setup` |
+| **`Unknown/unmapped course` warning** | Portal course code/title not listed in `course_mapping` | Add the course code or portal title to `course_mapping` in `config.json` |
+| **External link skipped** | Third-party host (e.g., MediaFire) blocked automated requests with a browser CAPTCHA | Download the file once manually into the local course folder; UniSync will automatically sync it to Google Drive |
+| **Office files remain `.pptx`/`.docx`** | LibreOffice is not installed | Install LibreOffice to `C:\Program Files\LibreOffice\` |
+| **`Another UniSync instance is already running`** | Concurrent run active or stale `.sync.lock` | Wait for active run to complete; delete `.sync.lock` only if no Python sync process is active |
 
 ---
 
-## 11. Security Rules
+## Security Best Practices
 
-- **NEVER** commit `.env`, `credentials.json`, `token.json`, `synced.json`, or `logs/` to GitHub.
-- All sensitive files are explicitly excluded in `.gitignore`.
-- Passwords, OAuth tokens, and secrets are never printed to logs or console output.
+- **Never commit secrets**: `.env`, `credentials.json`, `token.json`, `synced.json`, `drive_cache.json`, and `logs/` are gitignored by default.
+- If you fork this repository, keep your `.env` and OAuth credentials strictly on your local machine.
 
 ---
 
-## 12. Running Tests
+## Running Unit Tests
 
 ```bash
 python -m unittest tests/test_components.py
@@ -327,4 +308,16 @@ python -m unittest tests/test_components.py
 
 ---
 
-*Created with care for Kafr El Sheikh University — Faculty of Artificial Intelligence students.*
+## Contributing & Forking
+
+**Want to build a similar system for your cohort, add a new university portal adapter, or improve UniSync?**  
+Forks, adaptations, bug reports, and pull requests are warmly welcome!
+
+- **Fork for Your Cohort or University**: Feel free to fork this repository, customize `config.json` for your faculty/level, or adapt `login()` and `scrape_resources()` in `uni_sync.py` to support other university LMS portals (Moodle, Blackboard, Canvas, or custom ASP.NET portals).
+- **Contribute Improvements**:
+  1. Fork the repository on GitHub.
+  2. Create a feature branch (`git checkout -b feat/your-feature`).
+  3. Ensure all unit tests pass (`python -m unittest tests/test_components.py`) and verify **no personal credentials, course paths, or tokens** are staged.
+  4. Commit your changes with a clear message and open a **Pull Request**.
+
+Ideas for contributions include cross-platform Linux/macOS schedulers (`cron`/`systemd`), modular portal scraper plugins, async batch downloads, and a web/CLI dashboard.
